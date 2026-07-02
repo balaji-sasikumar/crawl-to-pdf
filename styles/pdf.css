@@ -1,0 +1,239 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  color: #1a1a1a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.document-header {
+  border-bottom: 2px solid #111827;
+  padding-bottom: 12px;
+  margin-bottom: 24px;
+}
+
+.document-header h1 {
+  font-size: 20px;
+  margin: 0 0 8px 0;
+  color: #111827;
+}
+
+.document-header .meta {
+  font-size: 10px;
+  color: #4b5563;
+}
+
+.document-header .meta a {
+  color: #4b5563;
+  word-break: break-all;
+}
+
+.message {
+  margin-bottom: 20px;
+  page-break-inside: avoid;
+}
+
+.message-role {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 2px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.message-role.role-user {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.message-role.role-assistant {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.message-content {
+  padding-left: 2px;
+}
+
+.message-content p {
+  margin: 0 0 10px 0;
+}
+
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4,
+.message-content h5,
+.message-content h6 {
+  margin: 16px 0 8px 0;
+  color: #111827;
+  font-weight: 700;
+}
+
+.message-content h1 {
+  font-size: 18px;
+}
+.message-content h2 {
+  font-size: 16px;
+}
+.message-content h3 {
+  font-size: 14px;
+}
+.message-content h4,
+.message-content h5,
+.message-content h6 {
+  font-size: 12px;
+}
+
+.message-content ul,
+.message-content ol {
+  margin: 0 0 10px 0;
+  padding-left: 22px;
+}
+
+.message-content li {
+  margin-bottom: 4px;
+}
+
+.message-content a {
+  color: #2563eb;
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.message-content strong {
+  font-weight: 700;
+}
+
+.message-content em {
+  font-style: italic;
+}
+
+.message-content blockquote {
+  margin: 0 0 10px 0;
+  padding: 4px 12px;
+  border-left: 3px solid #d1d5db;
+  color: #4b5563;
+  background: #f9fafb;
+}
+
+.message-content hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 14px 0;
+}
+
+.message-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin: 8px 0;
+}
+
+/* ChatGPT renders small citation favicons / avatars as rounded-full images with large
+   intrinsic pixel dimensions (e.g. 128x128) sized down purely via Tailwind classes we
+   don't load — pin them to a small inline icon size instead of letting them render huge. */
+.message-content img[class*="rounded-full"] {
+  width: 14px !important;
+  height: 14px !important;
+  max-width: 14px;
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 2px;
+  border-radius: 999px;
+}
+
+.message-content .blocked-image {
+  display: inline-block;
+  font-style: italic;
+  color: #9ca3af;
+  border: 1px dashed #d1d5db;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.message-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0 0 12px 0;
+  font-size: 11px;
+}
+
+.message-content th,
+.message-content td {
+  border: 1px solid #d1d5db;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.message-content th {
+  background: #f3f4f6;
+  font-weight: 700;
+}
+
+.message-content code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  background: #f3f4f6;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+
+.message-content .code-block {
+  margin: 0 0 12px 0;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  page-break-inside: avoid;
+}
+
+.message-content .code-block .code-lang {
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 10px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  padding: 4px 10px;
+  text-transform: lowercase;
+  letter-spacing: 0.03em;
+}
+
+.message-content .code-block pre {
+  margin: 0;
+  background: #f8fafc;
+  padding: 10px 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message-content .code-block pre code {
+  background: none;
+  padding: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.message-content .katex-display {
+  margin: 10px 0;
+  overflow-x: auto;
+}
+
+.message-separator {
+  border: none;
+  border-top: 1px dashed #d1d5db;
+  margin: 20px 0;
+}
+
+@page {
+  margin: 0;
+}
