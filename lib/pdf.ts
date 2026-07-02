@@ -89,7 +89,7 @@ export async function generatePdf(input: PdfInput): Promise<Buffer> {
     const pdfBuffer = await page.pdf({
       format: "A4",
       printBackground: true,
-      margin: { top: "20mm", bottom: "16mm", left: "15mm", right: "15mm" },
+      margin: { top: "20mm", bottom: "18mm", left: "15mm", right: "15mm" },
       displayHeaderFooter: true,
       headerTemplate: "<div></div>",
       footerTemplate: FOOTER_TEMPLATE,

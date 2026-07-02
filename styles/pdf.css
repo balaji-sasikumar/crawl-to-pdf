@@ -36,7 +36,6 @@ body {
 
 .message {
   margin-bottom: 20px;
-  page-break-inside: avoid;
 }
 
 .message-role {
@@ -77,6 +76,8 @@ body {
   margin: 16px 0 8px 0;
   color: #111827;
   font-weight: 700;
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .message-content h1 {
@@ -102,6 +103,8 @@ body {
 
 .message-content li {
   margin-bottom: 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .message-content a {
@@ -193,7 +196,6 @@ body {
   border-radius: 6px;
   overflow: hidden;
   border: 1px solid #d1d5db;
-  page-break-inside: avoid;
 }
 
 .message-content .code-block .code-lang {
@@ -232,8 +234,4 @@ body {
   border: none;
   border-top: 1px dashed #d1d5db;
   margin: 20px 0;
-}
-
-@page {
-  margin: 0;
 }

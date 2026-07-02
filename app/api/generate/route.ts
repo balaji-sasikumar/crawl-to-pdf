@@ -9,9 +9,9 @@ import { withTimeout } from "@/lib/timeout";
 import { AppError, RateLimitError, toAppError } from "@/lib/errors";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
-const OVERALL_TIMEOUT_MS = 58_000;
+const OVERALL_TIMEOUT_MS = 115_000;
 
 function getClientIdentifier(request: NextRequest): string {
   const forwardedFor = request.headers.get("x-forwarded-for");

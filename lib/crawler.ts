@@ -22,8 +22,11 @@ const NAVIGATION_TIMEOUT_MS = 12_000;
 const SELECTOR_TIMEOUT_MS = 10_000;
 const SCROLL_DELAY_MS = 150;
 const SCROLL_STEP_RATIO = 0.85;
-const MAX_SCROLL_ITERATIONS = 400;
-const MAX_SCROLL_WALL_CLOCK_MS = 28_000;
+const MAX_SCROLL_ITERATIONS = 600;
+// Long, code-heavy conversations can need 200+ small scroll steps (~150ms apart) just to
+// physically reach the bottom of the virtualized list — a tight budget here cuts the sweep
+// off before it's done, silently dropping every message past that point rather than erroring.
+const MAX_SCROLL_WALL_CLOCK_MS = 90_000;
 const MESSAGE_SELECTOR = "[data-message-author-role]";
 
 const NOT_FOUND_PATTERNS = /page not found|conversation not found|doesn't exist|does not exist|no longer available|has been deleted/i;
@@ -65,6 +68,7 @@ interface MessageSnapshotItem {
   id: string;
   role: string | null;
   html: string;
+  docTop: number;
 }
 
 interface ScrollSnapshot {
@@ -72,6 +76,52 @@ interface ScrollSnapshot {
   scrollTop: number;
   scrollHeight: number;
   clientHeight: number;
+}
+
+type CollectedMessage = { role: "user" | "assistant"; html: string; docTop: number };
+
+function readSnapshot(container: import("playwright").ElementHandle, selector: string): Promise<ScrollSnapshot> {
+  return container.evaluate((el, sel) => {
+    const node = el as HTMLElement;
+    const containerTop = node.getBoundingClientRect().top;
+    const nodes = Array.from(node.querySelectorAll(sel));
+    const items = nodes.map((n) => {
+      const contentNode = n.querySelector("[data-message-content]") ?? n.querySelector(".markdown, .prose") ?? n;
+      return {
+        id: n.getAttribute("data-message-id") ?? "",
+        role: n.getAttribute("data-message-author-role"),
+        html: (contentNode as HTMLElement).innerHTML,
+        // Position relative to the container's scrollable content origin, not the
+        // viewport — stable regardless of current scroll offset, which lets us sort
+        // the final list by true document order instead of by discovery order.
+        docTop: n.getBoundingClientRect().top - containerTop + node.scrollTop,
+      };
+    });
+    return { items, scrollTop: node.scrollTop, scrollHeight: node.scrollHeight, clientHeight: node.clientHeight };
+  }, selector);
+}
+
+function mergeSnapshotItems(collected: Map<string, CollectedMessage>, items: MessageSnapshotItem[]): void {
+  for (const item of items) {
+    if (item.role !== "user" && item.role !== "assistant") continue;
+    // data-message-id should always be present, but fall back to a content-derived key
+    // rather than silently dropping the message if some message type ever lacks it.
+    const key = item.id || `${item.role}:${item.html.slice(0, 200)}`;
+    const existing = collected.get(key);
+    if (existing) {
+      // ChatGPT lazy-mounts expensive content (e.g. CodeMirror code blocks render a
+      // language-name skeleton until scrolled near view, and can revert to it once
+      // scrolled back out) — a later sighting isn't guaranteed to be more complete than
+      // an earlier one, so keep whichever sighting of this message has the most content
+      // rather than freezing in whatever happened to be mounted first.
+      if (item.html.length > existing.html.length) {
+        existing.html = item.html;
+      }
+      existing.docTop = item.docTop;
+    } else {
+      collected.set(key, { role: item.role, html: item.html, docTop: item.docTop });
+    }
+  }
 }
 
 /**
@@ -105,35 +155,12 @@ async function collectMessagesViaVirtualScroll(page: import("playwright").Page):
   });
   await page.waitForTimeout(SCROLL_DELAY_MS);
 
-  const collected = new Map<string, { role: "user" | "assistant"; html: string; order: number }>();
-  let order = 0;
+  const collected = new Map<string, CollectedMessage>();
   const deadline = Date.now() + MAX_SCROLL_WALL_CLOCK_MS;
 
   for (let i = 0; i < MAX_SCROLL_ITERATIONS && Date.now() < deadline; i++) {
-    const snapshot: ScrollSnapshot = await container.evaluate((el, selector) => {
-      const node = el as HTMLElement;
-      const nodes = Array.from(node.querySelectorAll(selector));
-      const items = nodes.map((n) => {
-        const contentNode =
-          n.querySelector("[data-message-content]") ?? n.querySelector(".markdown, .prose") ?? n;
-        return {
-          id: n.getAttribute("data-message-id") ?? "",
-          role: n.getAttribute("data-message-author-role"),
-          html: (contentNode as HTMLElement).innerHTML,
-        };
-      });
-      return { items, scrollTop: node.scrollTop, scrollHeight: node.scrollHeight, clientHeight: node.clientHeight };
-    }, MESSAGE_SELECTOR);
-
-    for (const item of snapshot.items) {
-      if (item.role !== "user" && item.role !== "assistant") continue;
-      // data-message-id should always be present, but fall back to a content-derived key
-      // rather than silently dropping the message if some message type ever lacks it.
-      const key = item.id || `${item.role}:${item.html.slice(0, 200)}`;
-      if (!collected.has(key)) {
-        collected.set(key, { role: item.role, html: item.html, order: order++ });
-      }
-    }
+    const snapshot = await readSnapshot(container, MESSAGE_SELECTOR);
+    mergeSnapshotItems(collected, snapshot.items);
 
     const reachedBottom = snapshot.scrollTop + snapshot.clientHeight >= snapshot.scrollHeight - 4;
     if (reachedBottom) break;
@@ -145,8 +172,25 @@ async function collectMessagesViaVirtualScroll(page: import("playwright").Page):
     await page.waitForTimeout(SCROLL_DELAY_MS);
   }
 
+  // The page loads scrolled to the bottom, and we jump straight to scrollTop 0 before the
+  // very first snapshot above — if the virtualizer hasn't finished mounting the top of the
+  // list in that brief window, the first message(s) are missed and, since we only ever
+  // scroll forward from here, never get a second chance. Revisit the top once more now that
+  // the browser has had the entire sweep to fully settle, as a safety net for that race.
+  await container.evaluate((el) => {
+    (el as HTMLElement).scrollTop = 0;
+  });
+  await page.waitForTimeout(SCROLL_DELAY_MS * 2);
+  const finalTopSnapshot = await readSnapshot(container, MESSAGE_SELECTOR);
+  mergeSnapshotItems(collected, finalTopSnapshot.items);
+
+  // Sort by each message's real position in the scrollable content rather than by the
+  // order we happened to discover it in: ChatGPT keeps a handful of messages permanently
+  // mounted regardless of scroll position (e.g. as scroll anchors), so "first time we saw
+  // this id" is not a reliable proxy for "where it actually sits in the conversation" —
+  // that mismatch was surfacing as conversation turns appearing wildly out of order.
   return Array.from(collected.values())
-    .sort((a, b) => a.order - b.order)
+    .sort((a, b) => a.docTop - b.docTop)
     .map(({ role, html }) => ({ role, html }));
 }
 
