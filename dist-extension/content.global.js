@@ -72,7 +72,8 @@
           break;
         }
         const btn2 = document.getElementById("export-pdf-btn");
-        if (btn2) btn2.innerText = `\u23F3 Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
+        if (btn2)
+          btn2.innerText = `\u23F3 Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
       } else {
         previousFirstId = currentFirstId;
         unchangedCount = 0;
@@ -122,10 +123,12 @@
   }
   function injectButton() {
     if (document.getElementById("export-pdf-btn")) return;
-    const headerActions = document.querySelector(
-      'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]'
-    );
-    if (!headerActions) return;
+    const shareBtn = document.querySelector('button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"]');
+    let targetContainer = shareBtn ? shareBtn.parentElement : null;
+    if (!targetContainer) {
+      targetContainer = document.querySelector('div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]');
+    }
+    if (!targetContainer) return;
     const btn = document.createElement("button");
     btn.id = "export-pdf-btn";
     btn.innerText = "\u{1F4C4} Export PDF";
@@ -139,6 +142,7 @@
     font-weight: 600;
     cursor: pointer;
     margin-left: 8px;
+    margin-right: 8px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -152,7 +156,7 @@
       try {
         const messages = await sweepMessages();
         const titleNode = document.title || "ChatGPT Conversation";
-        const title = titleNode.replace(/\\s*[|\\-–]\\s*ChatGPT\\s*$/i, "").trim() || "ChatGPT Conversation";
+        const title = titleNode.replace(/\s*[|\-–]\s*ChatGPT\s*$/i, "").trim() || "ChatGPT Conversation";
         chrome.runtime.sendMessage({
           type: "PRINT_PDF",
           payload: { title, messages }
@@ -166,7 +170,11 @@
         btn.disabled = false;
       }
     };
-    headerActions.prepend(btn);
+    if (shareBtn) {
+      targetContainer.insertBefore(btn, shareBtn);
+    } else {
+      targetContainer.prepend(btn);
+    }
   }
   var observer = new MutationObserver(() => {
     injectButton();

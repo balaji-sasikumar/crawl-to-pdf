@@ -188,11 +188,19 @@ async function sweepMessages() {
 function injectButton() {
   if (document.getElementById("export-pdf-btn")) return;
 
-  // Try to find ChatGPT's top right action buttons (Share, Model dropdown, etc)
-  const headerActions = document.querySelector(
-    'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]',
+  // Try to find ChatGPT's Share button to place it next to it
+  const shareBtn = document.querySelector(
+    'button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"]',
   );
-  if (!headerActions) return;
+  let targetContainer = shareBtn ? shareBtn.parentElement : null;
+
+  if (!targetContainer) {
+    targetContainer = document.querySelector(
+      'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]',
+    );
+  }
+
+  if (!targetContainer) return;
 
   const btn = document.createElement("button");
   btn.id = "export-pdf-btn";
@@ -207,6 +215,7 @@ function injectButton() {
     font-weight: 600;
     cursor: pointer;
     margin-left: 8px;
+    margin-right: 8px;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -223,7 +232,7 @@ function injectButton() {
       const messages = await sweepMessages();
       const titleNode = document.title || "ChatGPT Conversation";
       const title =
-        titleNode.replace(/\\s*[|\\-–]\\s*ChatGPT\\s*$/i, "").trim() ||
+        titleNode.replace(/\s*[|\-–]\s*ChatGPT\s*$/i, "").trim() ||
         "ChatGPT Conversation";
 
       chrome.runtime.sendMessage({
@@ -240,8 +249,12 @@ function injectButton() {
     }
   };
 
-  // Insert at the beginning of the flex container
-  headerActions.prepend(btn);
+  // Insert right before the share button, or at the end of the container
+  if (shareBtn) {
+    targetContainer.insertBefore(btn, shareBtn);
+  } else {
+    targetContainer.prepend(btn);
+  }
 }
 
 // Watch for DOM changes to inject button (since it's an SPA)
