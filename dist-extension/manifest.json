@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Crawl-to-PDF: ChatGPT Exporter",
+  "version": "1.0.0",
+  "description": "Instantly exports any ChatGPT conversation to a clean, formatted PDF.",
+  "action": {
+    "default_title": "Export Chat to PDF"
+  },
+  "background": {
+    "service_worker": "background.global.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["content.global.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "permissions": ["activeTab", "tabs", "scripting", "storage"],
+  "host_permissions": ["https://chatgpt.com/*"]
+}

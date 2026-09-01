@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ChatGPT PDF Export</title>
+    <!-- KaTeX CSS (loaded from CDN for simplicity in extension, or can be inlined) -->
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.10/dist/katex.min.css"
+      integrity="sha384-wcIxkf4k558AjM3Yz3BBFQUbk/zgIYC2R0QpeeYb+TwlBVMrlgLqwRjRtGZiK7ww"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="pdf.css" />
+    <style>
+      /* Reset margins for print */
+      @page {
+        margin: 20mm 15mm 18mm 15mm;
+      }
+      body {
+        background: white;
+      }
+      /* Hide the footer on screen, only show when printing (if needed) */
+      .document-footer {
+        display: none;
+      }
+      @media print {
+        .document-footer {
+          display: block;
+          position: fixed;
+          bottom: 0;
+          width: 100%;
+          font-size: 9px;
+          color: #6b7280;
+          display: flex;
+          justify-content: space-between;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="document-header">
+      <h1 class="document-title" id="doc-title">Loading...</h1>
+      <div class="document-meta" id="doc-meta"></div>
+    </header>
+    <main id="messages-container"></main>
+
+    <script src="print.global.js"></script>
+  </body>
+</html>

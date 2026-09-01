@@ -1,0 +1,253 @@
+// extension/content.ts
+
+const MESSAGE_SELECTOR = "[data-message-author-role]";
+const SCROLL_DELAY_MS = 150;
+const SCROLL_STEP_RATIO = 0.85;
+const MAX_SCROLL_ITERATIONS = 600;
+const MAX_SCROLL_WALL_CLOCK_MS = 90_000;
+
+interface MessageSnapshotItem {
+  id: string;
+  role: string | null;
+  html: string;
+  docTop: number;
+}
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readSnapshot(container: HTMLElement, selector: string) {
+  // If container is documentElement, bounding rect top is -scrollTop, which breaks docTop math.
+  // We force containerTop to 0 in that case.
+  const isDoc =
+    container === document.documentElement || container === document.body;
+  const containerTop = isDoc ? 0 : container.getBoundingClientRect().top;
+  const scrollTop = isDoc
+    ? window.pageYOffset || document.documentElement.scrollTop
+    : container.scrollTop;
+
+  const nodes = Array.from(container.querySelectorAll(selector));
+  const items: MessageSnapshotItem[] = nodes.map((n) => {
+    const node = n as HTMLElement;
+    const contentNode =
+      node.querySelector("[data-message-content]") ??
+      node.querySelector(".markdown, .prose") ??
+      node;
+
+    return {
+      id: node.getAttribute("data-message-id") ?? "",
+      role: node.getAttribute("data-message-author-role"),
+      html: (contentNode as HTMLElement).innerHTML,
+      docTop: node.getBoundingClientRect().top - containerTop + scrollTop,
+    };
+  });
+
+  return {
+    items,
+    scrollTop: scrollTop,
+    scrollHeight: isDoc
+      ? document.documentElement.scrollHeight
+      : container.scrollHeight,
+    clientHeight: isDoc ? window.innerHeight : container.clientHeight,
+  };
+}
+
+async function sweepMessages() {
+  const first = document.querySelector(MESSAGE_SELECTOR);
+  let container: HTMLElement | null = first
+    ? (first.parentElement as HTMLElement | null)
+    : null;
+  while (container) {
+    const style = window.getComputedStyle(container);
+    if (
+      (style.overflowY === "auto" || style.overflowY === "scroll") &&
+      container.scrollHeight > container.clientHeight + 50
+    ) {
+      break;
+    }
+    container = container.parentElement;
+  }
+
+  if (!container)
+    container =
+      (document.scrollingElement as HTMLElement) || document.documentElement;
+
+  const originalScroll = container.scrollTop;
+
+  // Phase 1: Scroll UP to load all historical pages (Pagination)
+  let previousFirstId: string | null = null;
+  let unchangedCount = 0;
+  let pagesLoaded = 1;
+
+  for (let p = 0; p < 1000; p++) {
+    const isDoc =
+      container === document.documentElement || container === document.body;
+
+    // Large jostle to guarantee IntersectionObserver crosses the threshold
+    if (isDoc) {
+      if (window.scrollY <= 0) {
+        window.scrollTo(0, 500);
+        await delay(50);
+      }
+      window.scrollTo(0, 0);
+    } else {
+      if (container.scrollTop <= 0) {
+        container.scrollTop = 500;
+        await delay(50);
+      }
+      container.scrollTop = 0;
+    }
+
+    container.dispatchEvent(new Event("scroll", { bubbles: true }));
+    window.dispatchEvent(new Event("scroll", { bubbles: true }));
+
+    await delay(150);
+
+    const firstMessage = document.querySelector(MESSAGE_SELECTOR);
+    const currentFirstId = firstMessage
+      ? firstMessage.getAttribute("data-message-id")
+      : null;
+
+    if (currentFirstId === previousFirstId) {
+      unchangedCount++;
+      // Wait for 40 checks (6 solid seconds) to ensure even heavily rate-limited APIs finish!
+      if (unchangedCount >= 40) {
+        break;
+      }
+      // Update UI button to show we are waiting for API
+      const btn = document.getElementById("export-pdf-btn");
+      if (btn)
+        btn.innerText = `⏳ Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
+    } else {
+      previousFirstId = currentFirstId;
+      unchangedCount = 0;
+      pagesLoaded++;
+      const btn = document.getElementById("export-pdf-btn");
+      if (btn) btn.innerText = `⏳ Loaded ${pagesLoaded} pages...`;
+    }
+  }
+
+  // Brief pause before sweeping down
+  const btn = document.getElementById("export-pdf-btn");
+  if (btn) btn.innerText = `⏳ Sweeping down...`;
+  await delay(SCROLL_DELAY_MS * 3);
+
+  const collected = new Map<
+    string,
+    { role: string; html: string; docTop: number }
+  >();
+
+  const mergeItems = (items: MessageSnapshotItem[]) => {
+    for (const item of items) {
+      if (item.role !== "user" && item.role !== "assistant") continue;
+      const key = item.id || `${item.role}:${item.html.slice(0, 200)}`;
+      const existing = collected.get(key);
+      if (existing) {
+        if (item.html.length > existing.html.length) existing.html = item.html;
+        existing.docTop = item.docTop;
+      } else {
+        collected.set(key, {
+          role: item.role,
+          html: item.html,
+          docTop: item.docTop,
+        });
+      }
+    }
+  };
+
+  const deadline = Date.now() + MAX_SCROLL_WALL_CLOCK_MS;
+  for (let i = 0; i < MAX_SCROLL_ITERATIONS && Date.now() < deadline; i++) {
+    const snapshot = await readSnapshot(container, MESSAGE_SELECTOR);
+    mergeItems(snapshot.items);
+
+    if (
+      snapshot.scrollTop + snapshot.clientHeight >=
+      snapshot.scrollHeight - 4
+    ) {
+      break;
+    }
+
+    const step = Math.max(snapshot.clientHeight * SCROLL_STEP_RATIO, 200);
+    container.scrollTop += step;
+    await delay(SCROLL_DELAY_MS);
+  }
+
+  // Safety pass top
+  container.scrollTop = 0;
+  await delay(SCROLL_DELAY_MS * 2);
+  const finalSnapshot = await readSnapshot(container, MESSAGE_SELECTOR);
+  mergeItems(finalSnapshot.items);
+
+  // Restore original scroll
+  container.scrollTop = originalScroll;
+
+  return Array.from(collected.values())
+    .sort((a, b) => a.docTop - b.docTop)
+    .map((m) => ({ role: m.role, html: m.html }));
+}
+
+function injectButton() {
+  if (document.getElementById("export-pdf-btn")) return;
+
+  // Try to find ChatGPT's top right action buttons (Share, Model dropdown, etc)
+  const headerActions = document.querySelector(
+    'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]',
+  );
+  if (!headerActions) return;
+
+  const btn = document.createElement("button");
+  btn.id = "export-pdf-btn";
+  btn.innerText = "📄 Export PDF";
+  btn.style.cssText = `
+    background: linear-gradient(to right, #4f46e5, #c026d3);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    z-index: 50;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  `;
+
+  btn.onclick = async () => {
+    btn.innerText = "⏳ Extracting...";
+    btn.style.opacity = "0.7";
+    btn.disabled = true;
+
+    try {
+      const messages = await sweepMessages();
+      const titleNode = document.title || "ChatGPT Conversation";
+      const title =
+        titleNode.replace(/\\s*[|\\-–]\\s*ChatGPT\\s*$/i, "").trim() ||
+        "ChatGPT Conversation";
+
+      chrome.runtime.sendMessage({
+        type: "PRINT_PDF",
+        payload: { title, messages },
+      });
+    } catch (e) {
+      console.error(e);
+      alert("Failed to extract messages.");
+    } finally {
+      btn.innerText = "📄 Export PDF";
+      btn.style.opacity = "1";
+      btn.disabled = false;
+    }
+  };
+
+  // Insert at the beginning of the flex container
+  headerActions.prepend(btn);
+}
+
+// Watch for DOM changes to inject button (since it's an SPA)
+const observer = new MutationObserver(() => {
+  injectButton();
+});
+
+observer.observe(document.body, { childList: true, subtree: true });
+injectButton();
