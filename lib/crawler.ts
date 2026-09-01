@@ -29,8 +29,10 @@ const MAX_SCROLL_ITERATIONS = 600;
 const MAX_SCROLL_WALL_CLOCK_MS = 90_000;
 const MESSAGE_SELECTOR = "[data-message-author-role]";
 
-const NOT_FOUND_PATTERNS = /page not found|conversation not found|doesn't exist|does not exist|no longer available|has been deleted/i;
-const PRIVATE_PATTERNS = /log in to view|you need to log in|this content may be private|sign up or log in/i;
+const NOT_FOUND_PATTERNS =
+  /page not found|conversation not found|doesn't exist|does not exist|no longer available|has been deleted/i;
+const PRIVATE_PATTERNS =
+  /log in to view|you need to log in|this content may be private|sign up or log in/i;
 const POLL_INTERVAL_MS = 400;
 
 type ConversationWaitResult = "ready" | "not_found" | "private" | "timeout";
@@ -48,10 +50,13 @@ async function waitForConversationOrError(
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const state = await page.evaluate((selector) => ({
-        hasMessages: document.querySelectorAll(selector).length > 0,
-        bodyText: document.body.innerText,
-      }), MESSAGE_SELECTOR);
+      const state = await page.evaluate(
+        (selector) => ({
+          hasMessages: document.querySelectorAll(selector).length > 0,
+          bodyText: document.body.innerText,
+        }),
+        MESSAGE_SELECTOR,
+      );
 
       if (state.hasMessages) return "ready";
       if (NOT_FOUND_PATTERNS.test(state.bodyText)) return "not_found";
@@ -78,15 +83,25 @@ interface ScrollSnapshot {
   clientHeight: number;
 }
 
-type CollectedMessage = { role: "user" | "assistant"; html: string; docTop: number };
+type CollectedMessage = {
+  role: "user" | "assistant";
+  html: string;
+  docTop: number;
+};
 
-function readSnapshot(container: import("playwright").ElementHandle, selector: string): Promise<ScrollSnapshot> {
+function readSnapshot(
+  container: import("playwright").ElementHandle,
+  selector: string,
+): Promise<ScrollSnapshot> {
   return container.evaluate((el, sel) => {
     const node = el as HTMLElement;
     const containerTop = node.getBoundingClientRect().top;
     const nodes = Array.from(node.querySelectorAll(sel));
     const items = nodes.map((n) => {
-      const contentNode = n.querySelector("[data-message-content]") ?? n.querySelector(".markdown, .prose") ?? n;
+      const contentNode =
+        n.querySelector("[data-message-content]") ??
+        n.querySelector(".markdown, .prose") ??
+        n;
       return {
         id: n.getAttribute("data-message-id") ?? "",
         role: n.getAttribute("data-message-author-role"),
@@ -97,11 +112,19 @@ function readSnapshot(container: import("playwright").ElementHandle, selector: s
         docTop: n.getBoundingClientRect().top - containerTop + node.scrollTop,
       };
     });
-    return { items, scrollTop: node.scrollTop, scrollHeight: node.scrollHeight, clientHeight: node.clientHeight };
+    return {
+      items,
+      scrollTop: node.scrollTop,
+      scrollHeight: node.scrollHeight,
+      clientHeight: node.clientHeight,
+    };
   }, selector);
 }
 
-function mergeSnapshotItems(collected: Map<string, CollectedMessage>, items: MessageSnapshotItem[]): void {
+function mergeSnapshotItems(
+  collected: Map<string, CollectedMessage>,
+  items: MessageSnapshotItem[],
+): void {
   for (const item of items) {
     if (item.role !== "user" && item.role !== "assistant") continue;
     // data-message-id should always be present, but fall back to a content-derived key
@@ -119,7 +142,11 @@ function mergeSnapshotItems(collected: Map<string, CollectedMessage>, items: Mes
       }
       existing.docTop = item.docTop;
     } else {
-      collected.set(key, { role: item.role, html: item.html, docTop: item.docTop });
+      collected.set(key, {
+        role: item.role,
+        html: item.html,
+        docTop: item.docTop,
+      });
     }
   }
 }
@@ -132,19 +159,27 @@ function mergeSnapshotItems(collected: Map<string, CollectedMessage>, items: Mes
  * find that inner scroll container, sweep it from top to bottom in overlapping steps, and
  * accumulate every distinct message (by its stable data-message-id) as it comes into view.
  */
-async function collectMessagesViaVirtualScroll(page: import("playwright").Page): Promise<RawMessage[]> {
+async function collectMessagesViaVirtualScroll(
+  page: import("playwright").Page,
+): Promise<RawMessage[]> {
   const container = (
     await page.evaluateHandle((selector) => {
       const first = document.querySelector(selector);
-      let el: HTMLElement | null = first ? (first.parentElement as HTMLElement | null) : null;
+      let el: HTMLElement | null = first
+        ? (first.parentElement as HTMLElement | null)
+        : null;
       while (el) {
         const style = window.getComputedStyle(el);
-        if ((style.overflowY === "auto" || style.overflowY === "scroll") && el.scrollHeight > el.clientHeight + 50) {
+        if (
+          (style.overflowY === "auto" || style.overflowY === "scroll") &&
+          el.scrollHeight > el.clientHeight + 50
+        ) {
           return el;
         }
         el = el.parentElement;
       }
-      return (document.scrollingElement ?? document.documentElement) as HTMLElement;
+      return (document.scrollingElement ??
+        document.documentElement) as HTMLElement;
     }, MESSAGE_SELECTOR)
   ).asElement();
 
@@ -162,7 +197,8 @@ async function collectMessagesViaVirtualScroll(page: import("playwright").Page):
     const snapshot = await readSnapshot(container, MESSAGE_SELECTOR);
     mergeSnapshotItems(collected, snapshot.items);
 
-    const reachedBottom = snapshot.scrollTop + snapshot.clientHeight >= snapshot.scrollHeight - 4;
+    const reachedBottom =
+      snapshot.scrollTop + snapshot.clientHeight >= snapshot.scrollHeight - 4;
     if (reachedBottom) break;
 
     const step = Math.max(snapshot.clientHeight * SCROLL_STEP_RATIO, 200);
@@ -195,13 +231,25 @@ async function collectMessagesViaVirtualScroll(page: import("playwright").Page):
 }
 
 function cleanTitle(rawTitle: string): string {
-  return rawTitle.replace(/\s*[|\-–]\s*ChatGPT\s*$/i, "").trim() || "ChatGPT Conversation";
+  return (
+    rawTitle.replace(/\s*[|\-–]\s*ChatGPT\s*$/i, "").trim() ||
+    "ChatGPT Conversation"
+  );
 }
 
-export async function crawlConversation(shareUrl: string): Promise<CrawlResult> {
+export async function crawlConversation(
+  shareUrl: string,
+): Promise<CrawlResult> {
   let browser: Browser | undefined;
   try {
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      args: [
+        "--no-sandbox",
+        "--disable-setuid-sandbox",
+        "--disable-dev-shm-usage",
+      ],
+    });
     const context = await browser.newContext({
       userAgent:
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -216,17 +264,24 @@ export async function crawlConversation(shareUrl: string): Promise<CrawlResult> 
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (/timeout/i.test(message)) throw new CrawlTimeoutError();
-      throw new NetworkError(`Failed to reach the conversation URL: ${message}`);
+      throw new NetworkError(
+        `Failed to reach the conversation URL: ${message}`,
+      );
     }
 
     if (response && response.status() === 404) {
       throw new ConversationNotFoundError();
     }
     if (response && response.status() >= 500) {
-      throw new NetworkError(`ChatGPT returned a server error (status ${response.status()}).`);
+      throw new NetworkError(
+        `ChatGPT returned a server error (status ${response.status()}).`,
+      );
     }
 
-    const waitResult = await waitForConversationOrError(page, SELECTOR_TIMEOUT_MS);
+    const waitResult = await waitForConversationOrError(
+      page,
+      SELECTOR_TIMEOUT_MS,
+    );
     if (waitResult === "not_found") throw new ConversationNotFoundError();
     if (waitResult === "private") throw new PrivateConversationError();
     if (waitResult === "timeout") throw new UnsupportedPageStructureError();

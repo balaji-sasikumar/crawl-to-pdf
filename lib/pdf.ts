@@ -21,11 +21,13 @@ function escapeHtml(value: string): string {
 }
 
 function formatTimestamp(date: Date): string {
-  return date.toLocaleString("en-US", {
-    dateStyle: "long",
-    timeStyle: "short",
-    timeZone: "UTC",
-  }) + " UTC";
+  return (
+    date.toLocaleString("en-US", {
+      dateStyle: "long",
+      timeStyle: "short",
+      timeZone: "UTC",
+    }) + " UTC"
+  );
 }
 
 function loadPdfCss(): string {
@@ -80,7 +82,14 @@ const FOOTER_TEMPLATE = `
 `;
 
 export async function generatePdf(input: PdfInput): Promise<Buffer> {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+    ],
+  });
   try {
     const page = await browser.newPage();
     const html = buildHtmlDocument(input);
