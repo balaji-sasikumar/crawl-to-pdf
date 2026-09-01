@@ -3,6 +3,9 @@
   "name": "Crawl-to-PDF: ChatGPT Exporter",
   "version": "1.0.0",
   "description": "Instantly exports any ChatGPT conversation to a clean, formatted PDF.",
+  "icons": {
+    "128": "icon.jpg"
+  },
   "action": {
     "default_title": "Export Chat to PDF"
   },

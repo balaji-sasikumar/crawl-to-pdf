@@ -72,18 +72,26 @@
           break;
         }
         const btn2 = document.getElementById("export-pdf-btn");
-        if (btn2)
-          btn2.innerText = `\u23F3 Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
+        if (btn2) {
+          const span = btn2.querySelector("span");
+          if (span) span.innerText = `Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
+        }
       } else {
         previousFirstId = currentFirstId;
         unchangedCount = 0;
         pagesLoaded++;
         const btn2 = document.getElementById("export-pdf-btn");
-        if (btn2) btn2.innerText = `\u23F3 Loaded ${pagesLoaded} pages...`;
+        if (btn2) {
+          const span = btn2.querySelector("span");
+          if (span) span.innerText = `Loaded ${pagesLoaded} pages...`;
+        }
       }
     }
     const btn = document.getElementById("export-pdf-btn");
-    if (btn) btn.innerText = `\u23F3 Sweeping down...`;
+    if (btn) {
+      const span = btn.querySelector("span");
+      if (span) span.innerText = `Sweeping down...`;
+    }
     await delay(SCROLL_DELAY_MS * 3);
     const collected = /* @__PURE__ */ new Map();
     const mergeItems = (items) => {
@@ -123,34 +131,32 @@
   }
   function injectButton() {
     if (document.getElementById("export-pdf-btn")) return;
-    const shareBtn = document.querySelector('button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"]');
+    const shareBtn = document.querySelector(
+      'button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"]'
+    );
     let targetContainer = shareBtn ? shareBtn.parentElement : null;
     if (!targetContainer) {
-      targetContainer = document.querySelector('div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]');
+      targetContainer = document.querySelector(
+        'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]'
+      );
     }
     if (!targetContainer) return;
     const btn = document.createElement("button");
     btn.id = "export-pdf-btn";
-    btn.innerText = "\u{1F4C4} Export PDF";
-    btn.style.cssText = `
-    background: linear-gradient(to right, #4f46e5, #c026d3);
-    color: white;
-    border: none;
-    border-radius: 8px;
-    padding: 6px 12px;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-    margin-left: 8px;
-    margin-right: 8px;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    z-index: 50;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    if (shareBtn) {
+      btn.className = shareBtn.className;
+    } else {
+      btn.className = "flex items-center gap-1.5 rounded-lg border border-token-border-light bg-token-main-surface-primary px-3 py-1.5 text-xs text-token-text-secondary hover:bg-token-main-surface-secondary";
+    }
+    btn.style.marginLeft = "8px";
+    btn.style.marginRight = "8px";
+    btn.innerHTML = `
+    <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+    <span>Export PDF</span>
   `;
     btn.onclick = async () => {
-      btn.innerText = "\u23F3 Extracting...";
+      const textSpan = btn.querySelector("span");
+      if (textSpan) textSpan.innerText = "Extracting...";
       btn.style.opacity = "0.7";
       btn.disabled = true;
       try {
@@ -165,7 +171,7 @@
         console.error(e);
         alert("Failed to extract messages.");
       } finally {
-        btn.innerText = "\u{1F4C4} Export PDF";
+        if (textSpan) textSpan.innerText = "Export PDF";
         btn.style.opacity = "1";
         btn.disabled = false;
       }

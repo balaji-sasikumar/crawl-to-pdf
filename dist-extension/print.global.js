@@ -40,7 +40,10 @@
       var _a;
       if ((_a = pre.parentElement) == null ? void 0 : _a.closest("pre")) return;
       const codeEl = pre.querySelector("code");
-      const codeText = extractTextPreservingLineBreaks(codeEl || pre).replace(/\n+$/, "");
+      const codeText = extractTextPreservingLineBreaks(codeEl || pre).replace(
+        /\n+$/,
+        ""
+      );
       const language = detectLanguage(pre);
       const replacement = document.createElement("div");
       replacement.className = "code-block";
@@ -58,7 +61,17 @@
       replacement.appendChild(newPre);
       pre.replaceWith(replacement);
     });
-    const DISALLOWED_TAGS = ["script", "iframe", "object", "embed", "form", "button", "input", "select", "textarea"];
+    const DISALLOWED_TAGS = [
+      "script",
+      "iframe",
+      "object",
+      "embed",
+      "form",
+      "button",
+      "input",
+      "select",
+      "textarea"
+    ];
     DISALLOWED_TAGS.forEach((tag) => {
       Array.from(tempDiv.querySelectorAll(tag)).forEach((el) => el.remove());
     });

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:ext": "tsup extension/content.ts extension/background.ts extension/print.ts --out-dir dist-extension --format iife && shx cp extension/manifest.json dist-extension/ && shx cp extension/print.html dist-extension/ && shx cp styles/pdf.css dist-extension/pdf.css",
+    "build:ext": "tsup extension/content.ts extension/background.ts extension/print.ts --out-dir dist-extension --format iife && shx cp extension/manifest.json dist-extension/ && shx cp extension/print.html dist-extension/ && shx cp styles/pdf.css dist-extension/pdf.css && shx cp extension/icon.jpg dist-extension/",
     "start": "next start",
     "lint": "eslint",
     "postinstall": "playwright install --with-deps chromium"
