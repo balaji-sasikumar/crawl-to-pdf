@@ -74,7 +74,8 @@
         const btn2 = document.getElementById("export-pdf-btn");
         if (btn2) {
           const span = btn2.querySelector("span");
-          if (span) span.innerText = `Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
+          if (span)
+            span.innerText = `Waiting for API (${Math.floor(unchangedCount / 6)}s)...`;
         }
       } else {
         previousFirstId = currentFirstId;
@@ -131,16 +132,33 @@
   }
   function injectButton() {
     if (document.getElementById("export-pdf-btn")) return;
-    const shareBtn = document.querySelector(
-      'button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"]'
+    const header = document.querySelector("header") || document.querySelector(".sticky.top-0") || document.body;
+    const shareBtn = header.querySelector(
+      'button[aria-label="Share"], button[title="Share chat"], [data-testid="share-button"], button[title="Share"]'
     );
-    let targetContainer = shareBtn ? shareBtn.parentElement : null;
-    if (!targetContainer) {
-      targetContainer = document.querySelector(
-        'div.flex.items-center.gap-2, header .flex.items-center, [data-testid="header-actions"]'
-      );
+    let flexContainer = null;
+    let insertBeforeNode = null;
+    if (shareBtn) {
+      let current = shareBtn.parentElement;
+      let childOfFlex = shareBtn;
+      for (let i = 0; i < 4; i++) {
+        if (!current) break;
+        if (current.className.includes("gap-") && current.className.includes("flex")) {
+          flexContainer = current;
+          insertBeforeNode = childOfFlex;
+          break;
+        }
+        childOfFlex = current;
+        current = current.parentElement;
+      }
     }
-    if (!targetContainer) return;
+    if (!flexContainer) {
+      flexContainer = header.querySelector(
+        '.flex.items-center.gap-2, [data-testid="header-actions"], .flex.items-center.justify-end'
+      );
+      insertBeforeNode = flexContainer ? flexContainer.firstElementChild : null;
+    }
+    if (!flexContainer) return;
     const btn = document.createElement("button");
     btn.id = "export-pdf-btn";
     if (shareBtn) {
@@ -150,6 +168,11 @@
     }
     btn.style.marginLeft = "8px";
     btn.style.marginRight = "8px";
+    btn.style.display = "flex";
+    btn.style.alignItems = "center";
+    btn.style.gap = "6px";
+    btn.style.cursor = "pointer";
+    btn.style.pointerEvents = "auto";
     btn.innerHTML = `
     <svg stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" height="1em" width="1em" xmlns="http://www.w3.org/2000/svg"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
     <span>Export PDF</span>
@@ -176,10 +199,10 @@
         btn.disabled = false;
       }
     };
-    if (shareBtn) {
-      targetContainer.insertBefore(btn, shareBtn);
+    if (insertBeforeNode && insertBeforeNode.parentNode === flexContainer) {
+      flexContainer.insertBefore(btn, insertBeforeNode);
     } else {
-      targetContainer.prepend(btn);
+      flexContainer.prepend(btn);
     }
   }
   var observer = new MutationObserver(() => {
